@@ -20,6 +20,8 @@ import Foundation
 /// }
 /// ```
 public enum KnownExtension: String, Sendable, CaseIterable {
+    /// Original lyrics file discovery and byte-preserving download (project v1).
+    case rawLyrics            = "rawLyrics"
     /// Structured lyrics with optional per-line timing.
     case songLyrics           = "songLyrics"
     /// `offset` parameter on `stream` for mid-track resume.
@@ -101,9 +103,8 @@ public struct ServerCapabilities: Sendable {
     /// - Parameters:
     ///   - extensionName: The extension name as defined by the OpenSubsonic spec
     ///     (e.g. `"songLyrics"`, `"apiKeyAuthentication"`).
-    ///   - version: The minimum version required. Defaults to `1`.
-    /// - Returns: `true` if the server's extension list includes `extensionName` at `version`
-    ///   or higher.
+    ///   - version: The exact version required. Defaults to 1.
+    /// - Returns: Whether the server explicitly advertises this version.
     public func supports(_ extensionName: String, version: Int = 1) -> Bool {
         guard let versions = extensions[extensionName] else { return false }
         return versions.contains(version)

@@ -52,7 +52,7 @@ struct DynamicKey: CodingKey {
 
 struct RawErrorBody: Decodable, Sendable {
     let code: Int
-    let message: String
+    let message: String?
     let helpUrl: String?
 }
 

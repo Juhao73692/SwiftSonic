@@ -370,6 +370,13 @@ public actor SwiftSonicClient {
             throw SwiftSonicError.network(urlError)
         }
 
+        // A RawLyrics refusal may carry a numeric API code even with an HTTP error.
+        if endpoint == "getRawLyricsList", !(200 ..< 300).contains(httpResponse.statusCode),
+           let failure = try? JSONDecoder().decode(SubsonicEnvelope<EmptyPayload>.self, from: data),
+           failure.status == .failed, let error = failure.error {
+            throw apiError(error, endpoint: endpoint)
+        }
+
         // Handle rate limiting before the generic status check.
         if httpResponse.statusCode == 429 {
             let retryAfter = httpResponse.value(forHTTPHeaderField: "Retry-After")
@@ -417,15 +424,19 @@ public actor SwiftSonicClient {
         }
 
         if envelope.status == .failed, let rawError = envelope.error {
-            throw SwiftSonicError.api(SubsonicAPIError(
-                code: SubsonicErrorCode(rawValue: rawError.code) ?? .unknown,
-                message: rawError.message,
-                helpURL: rawError.helpUrl.flatMap { URL(string: $0) },
-                endpoint: endpoint,
-                serverHost: configuration.serverURL.host
-            ))
+            throw apiError(rawError, endpoint: endpoint)
         }
 
         return envelope
+    }
+
+    private func apiError(_ error: RawErrorBody, endpoint: String) -> SwiftSonicError {
+        .api(SubsonicAPIError(
+            code: SubsonicErrorCode(rawValue: error.code) ?? .unknown,
+            message: error.message ?? "",
+            helpURL: error.helpUrl.flatMap { URL(string: $0) },
+            endpoint: endpoint,
+            serverHost: configuration.serverURL.host
+        ))
     }
 }

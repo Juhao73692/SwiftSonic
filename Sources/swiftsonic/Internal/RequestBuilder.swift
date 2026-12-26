@@ -36,6 +36,18 @@ final class RequestBuilder: Sendable {
 
     // MARK: - URL construction
 
+    // RFC 3986 §2.3. A query item has stricter delimiters than the whole query.
+    private static let unreserved = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+    )
+
+    private static func encodeParameter(_ raw: String) throws -> String {
+        guard let encoded = raw.addingPercentEncoding(withAllowedCharacters: unreserved) else {
+            throw SwiftSonicError.invalidConfiguration("Could not encode a request parameter")
+        }
+        return encoded
+    }
+
     /// Builds a complete `URLRequest` for the given endpoint and parameters.
     ///
     /// - Parameters:
@@ -89,7 +101,11 @@ final class RequestBuilder: Sendable {
             }
         }
 
-        components.queryItems = queryItems
+        // URLComponents supplies the separators and leaves our percent escapes intact.
+        components.percentEncodedQueryItems = try queryItems.map { item in
+            URLQueryItem(name: try Self.encodeParameter(item.name),
+                         value: try item.value.map(Self.encodeParameter))
+        }
 
         guard let url = components.url else {
             throw SwiftSonicError.invalidConfiguration(
